@@ -21,6 +21,7 @@
 import json
 import os
 import re
+import time
 
 EVENTS_PATH = "data/events.json"
 MIN_SUMMARY_LEN = 50      # 低于此长度视为无效返回（模型软性降载常见 200+空/短）
@@ -104,7 +105,16 @@ def atomic_dump(obj, path, compact=True, expect_len=None):
             os.fsync(f.fileno())   # 与 full_summary_batch 原实现一致：进程被杀也不留半截
         except Exception:
             pass
-    os.replace(tmp, path)
+    # Windows 上 280MB 文件刚写完时常被 Defender/索引短暂占用，os.replace 抛 WinError 5。
+    # 2026-11-29 批量补速览时实测打断过一次，这里退避重试，避免一次瞬时锁丢掉整批进度。
+    for attempt in range(6):
+        try:
+            os.replace(tmp, path)
+            break
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(0.6 * (attempt + 1))
     if expect_len is not None:
         with open(path, encoding="utf-8") as f:
             got = len(json.load(f))

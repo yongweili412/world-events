@@ -72,14 +72,14 @@ jobs:
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
         run: python scraper/backfill_gaps.py
 
-      - name: 全文速览推进 30 条（云端抓外文源 + flash 模型生成）
+      - name: 全文速览推进 400 条（云端抓外文源，取消每日 30 条上限）
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_API_KEY_ZHIPU: ${{ secrets.LLM_API_KEY_ZHIPU }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           ALL_SOURCES: '1'
-        run: python scraper/full_summary_batch.py 30
+        run: python scraper/full_summary_batch.py 400
 
       - name: 事件主图回填 60 条（抓来源页 og:image，全源）
         env:

@@ -36,6 +36,7 @@ IMPORTANT_INPUT = 3000     # A 级输入字数（全文）
 NORMAL_INPUT = 1500        # B 级输入字数（减半省 token）
 # MIN_SUMMARY_LEN / SUMMARY_TRIM 统一由 llm_utils 提供（60-120 字口径的单一事实源）
 FLUSH_EVERY = 10           # 每 N 条落盘一次，进程中断不丢已完成结果
+FETCH_TIMEOUT = int(os.environ.get("WE_FETCH_TIMEOUT", "15"))  # 抓正文超时（批量补老链接可降到 8s）
 
 # 最近一次生成失败的诊断信息（不改变 gen_full_summary 的返回类型）
 LAST_FAIL = {"reason": "", "model": ""}
@@ -59,7 +60,7 @@ def fetch_fulltext(url, limit=None):
     """抓正文：容器起点定位 + 向后截 9000 字再去标签（非贪婪 </div> 会提前截断，勿用）
     返回 (text, image_url)，均可能为 None。limit 控制返回文本上限（A 级 3000 / B 级 1500）。"""
     try:
-        r = requests.get(url, headers=UA, timeout=15)
+        r = requests.get(url, headers=UA, timeout=FETCH_TIMEOUT)
         if r.status_code != 200:
             return None, None
         # 2026-11-29：强制按 UTF-8→GB18030 解码。实测 zaobao 等站点被 apparent_encoding
@@ -115,10 +116,14 @@ def fetch_fulltext(url, limit=None):
         return len(re.findall(r"[\u4e00-\u9fff]", t)) / max(1, len(t))
 
     def _looks_code(t):
-        """代码特征：JS 关键字密集或括号/分号占比过高。"""
-        kw = len(re.findall(r"\b(?:function|var|let|const|return|window|document|undefined|null|true|false)\b", t))
+        """代码特征：只看 JS 特有语法与括号/分号密度。
+        不能把 return/true/false/window 等英文常用词计入——英文新闻里也会出现，
+        2026-11-29 实测因此误杀 293 条 xinhuanet 英文页。"""
+        js = len(re.findall(
+            r"\b(?:function\s*\(|var\s+\w+\s*=|let\s+\w+\s*=|const\s+\w+\s*=|=>|"
+            r"document\.|window\.|addEventListener|getElementById)", t))
         punct = t.count("{") + t.count("}") + t.count(";")
-        return kw >= 3 or punct > max(20, len(t) * 0.03)
+        return js >= 2 or punct > max(20, len(t) * 0.03)
 
     def _usable(t):
         if not t or len(t) < 200 or _looks_code(t):
@@ -191,7 +196,7 @@ def fetch_lead(url):
     调用方须保持 summaryFull=False，并在失败清单里注明"仅导语"。
     """
     try:
-        r = requests.get(url, headers=UA, timeout=15)
+        r = requests.get(url, headers=UA, timeout=FETCH_TIMEOUT)
         if r.status_code != 200:
             return None
         raw = r.content
