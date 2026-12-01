@@ -172,10 +172,15 @@ class TestTierExpiry(unittest.TestCase):
         self.assertIn("2026-10-24", why)
 
     def test_future_expiry_still_available(self):
-        """未到期的限免档位正常可用（到期当日仍可用，次日下线）。"""
+        """未到期的档位正常可用（到期当日仍可用，次日下线）。
+
+        2026-12-02：原用例把 conatus 的 2026-11-30 写死成「未来」，过了那天就必然失败
+        （测试随时间腐烂）。改为动态未来日期，只验证「未到期即可用」这条语义。
+        """
+        import datetime as _dt
         cfg = LG._load_config()
         t = dict(LG._tier_table(cfg)["free_promo"])
-        t["expires"] = "2026-11-30"   # 未来
+        t["expires"] = (_dt.date.today() + _dt.timedelta(days=30)).isoformat()
         with patch.dict(os.environ, {"LLM_API_KEY": "sk-qnaigc"}):
             self.assertTrue(LG._tier_available(t, cfg))
         ok, why = LG._expire_reason(t)
@@ -401,14 +406,18 @@ class TestRateLimitCooldown(unittest.TestCase):
         self.assertFalse(LG._in_cooldown("glm-4.6v"))
 
     def test_cooldown_does_not_change_config_chain_semantics(self):
-        """冷却只影响实际尝试链，不改 resolve_model_chain 的「配置上可用」结论。"""
-        LG._mark_cooldown("qiniu/conatus-free", 600)
+        """冷却只影响实际尝试链，不改 resolve_model_chain 的「配置上可用」结论。
+
+        2026-12-02：原用例拿 conatus 做断言，而该档 11-30 已到期、会被到期机制过滤，
+        导致「冷却语义」这条测试被过期状态误伤。改用无 expires 的 deepseek，永不过期。
+        """
+        LG._mark_cooldown("deepseek/deepseek-v4.1-flash", 600)
         env = {k: v for k, v in os.environ.items()
                if k not in ("LLM_API_KEY", "LLM_API_KEY_ZHIPU")}
         with patch.dict(os.environ, {**env, "LLM_API_KEY": "sk-qnaigc",
                                      "LLM_API_KEY_ZHIPU": "sk-zhipu"}, clear=True):
-            chain = LG.resolve_model_chain(scenario="free_first")
-            self.assertIn("qiniu/conatus-free", chain,
+            chain = LG.resolve_model_chain(scenario="paid_first")
+            self.assertIn("deepseek/deepseek-v4.1-flash", chain,
                           "配置层候选链不应被运行期冷却改写")
 
 

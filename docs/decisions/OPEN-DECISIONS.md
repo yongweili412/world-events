@@ -177,3 +177,18 @@
   提交 `e2d5a229` → `d394c988`；全量 156 passed；工作树干净。
 - 结构/字段/表述风格全程未变；无法确认的一律保留原状并标注，不臆测。
 
+
+## 2026-12-02 模型链改为「付费优先」（用户明确要求）
+
+- 配置：`scraper/llm_config.json` 新增场景键 `paid_first`（与 performance/free_first 同序），
+  `daily_automation.default_scenario` 由 `free_first` 改为 **`paid_first`**。
+  链顺序：**glm-4.6v（至 12-10）→ 限免 conatus-free（11-30 已到期，自动跳过）→ deepseek 兜底**。
+  旧键保留仅为向后兼容（`_scenario_chain` 对未知场景会回退 performance，顺序相同）。
+- 本机定时任务：两个 ACTIVE 任务（中午/下午）的 prompt 已同步为「付费优先」描述，
+  并注明默认场景名是 `paid_first`、不得再按 `free_first` 描述。
+- 云端 workflow 无需改动：它们调用 `scraper.py` → `llm_guard`，自动读取上述配置。
+- 顺带修复 2 个随时间腐烂的测试（把 2026-11-30 硬编码成「未来」，12-02 起必然失败）：
+  `test_future_expiry_still_available` 改用动态未来日期；
+  `test_cooldown_does_not_change_config_chain_semantics` 改用永不过期的 deepseek 断言。
+- 验证：`llm_guard.py` 解析到 glm-4.6v，实际候选链 `['glm-4.6v','deepseek/deepseek-v4.1-flash']`；
+  全量 **156 passed**。
