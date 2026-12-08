@@ -425,8 +425,12 @@ def chat_raw(prompt, key: str = None, base: str = None, timeout: int = 300, temp
         if extra:
             body.update(extra)
 
+        tier_cfg = _tier_for_model(cfg, m) or {}
+        wait_fb = int(tier_cfg.get("wait_before_fallback") or 0)
         r = None
-        for attempt in range(MODEL_RETRY_ATTEMPTS):
+        attempt = 0
+        waited_fb = False
+        while attempt < MODEL_RETRY_ATTEMPTS:
             try:
                 r = requests.post(m_base + "/chat/completions",
                                   headers={"Authorization": "Bearer " + m_key,
@@ -441,16 +445,25 @@ def chat_raw(prompt, key: str = None, base: str = None, timeout: int = 300, temp
                     print(f"[llm] 已自动换档到 {m} 调用成功", flush=True)
                 return r
             last = r
-            if r.status_code == 429 and attempt + 1 < MODEL_RETRY_ATTEMPTS:
+            if r.status_code != 429:
+                break
+            # 该档配置了「限流后先等待再降级」：等待期过后重试本档，仍限流才换下一档
+            if wait_fb > 0 and not waited_fb:
+                waited_fb = True
+                print(f"[llm] {m} 限流 429，按配置等待 {wait_fb}s（超过 6 分钟）后重试本档，"
+                      f"仍不可用才降级", flush=True)
+                time.sleep(wait_fb)
+                continue
+            if attempt + 1 < MODEL_RETRY_ATTEMPTS:
                 wait = RETRY_BACKOFF * (attempt + 1)
+                attempt += 1
                 print(f"[llm] {m} 限流 429，{wait}s 后重试同档"
-                      f"（{attempt + 1}/{MODEL_RETRY_ATTEMPTS}）", flush=True)
+                      f"（{attempt}/{MODEL_RETRY_ATTEMPTS}）", flush=True)
                 time.sleep(wait)
                 continue
-            if r.status_code == 429:
-                _mark_cooldown(m)
-                print(f"[llm] {m} 持续 429，本轮冷却 {TIER_COOLDOWN_SECONDS}s，"
-                      f"后续批次直接跳过", flush=True)
+            _mark_cooldown(m)
+            print(f"[llm] {m} 持续 429，本轮冷却 {TIER_COOLDOWN_SECONDS}s，"
+                  f"后续批次直接跳过", flush=True)
             break
 
         if r is None:
