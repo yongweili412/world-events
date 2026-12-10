@@ -88,7 +88,7 @@ jobs:
             exit 0
           fi
           git commit -m "早年事件回填: 1997-2001 $(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M') 北京时间"
-          for i in 1 2 3 4; do
+          for i in 1 2 3 4 5 6; do
             if git push; then
               echo "PUSH_OK（第 ${i} 次尝试）"
               exit 0
@@ -106,7 +106,9 @@ jobs:
             done
             git add -A
             git commit -m "merge: 按事件id并集合并分片（不丢远端成果）" 2>/dev/null || true
-            sleep 5
+            SLEEP=$((10 * i))
+            echo "推送被拒（第 ${i} 次），等待 ${SLEEP}s 后重试…"
+            sleep "$SLEEP"
           done
           echo "PUSH_FAILED"
           exit 1
