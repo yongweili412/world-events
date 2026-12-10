@@ -681,3 +681,33 @@ body {
     font-size: 13px;
   }
 }
+
+/* ===== 无封面图卡片的分类色块占位（2026-12-10） ===== */
+.card-thumb-ph {
+  letter-spacing: .02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  .card-thumb-ph { width: 88px !important; height: 50px !important; font-size: 12px !important; }
+}
+
+/* ===== 暗色模式（2026-12-10） ===== */
+/* 跟随系统 prefers-color-scheme，只覆盖语义变量，页面里硬编码颜色已改为变量引用。 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #6BA8E5;
+    --primary-light: #1B3A57;
+    --secondary: #8FBF5A;
+    --secondary-light: #263A17;
+    --danger: #E88A8A;
+    --bg: #161615;
+    --card-bg: #1F1F1E;
+    --text: #E6E4DF;
+    --text-secondary: #A5A39C;
+    --border: #333331;
+    --shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  }
+  /* 表单控件在深色下默认白底，显式跟随 */
+  input, select, textarea { color-scheme: dark; }
+}

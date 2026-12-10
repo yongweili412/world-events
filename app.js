@@ -217,15 +217,24 @@ function renderEventCard(ev, kw) {
   if (ev.status === 'ongoing') extra += ' <span style="color:#B45309;font-size:12px">● 持续发展</span>';
   if (ev.summaryFull === true) extra += ' <span class="full-pill">全文速览</span>';
   if (nSrc > 1) extra += ` <span style="color:var(--text-secondary);font-size:12px">${ICONS.sources} ${nSrc} 个来源</span>`;
-  const thumb = (ev.image && /^https?:\/\//.test(ev.image))
+  // 2026-12-10：封面图覆盖仅 3%（抓取成功率 25%），96% 卡片是纯文字块。
+  // 无图时改用分类色块占位（112×56，比真图矮，避免页面被撑长），视觉统一且不依赖外部抓取。
+  const hasImg = ev.image && /^https?:\/\//.test(ev.image);
+  const thumb = hasImg
     ? `<img src="${escapeHtml(ev.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"
            style="width:112px;height:78px;object-fit:cover;border-radius:8px;border:1px solid var(--border);background:#F1F5F9;flex-shrink:0"
            onerror="this.style.display='none'">`
-    : '';
+    : `<div class="card-thumb-ph" aria-hidden="true"
+           style="width:112px;height:56px;border-radius:8px;flex-shrink:0;display:flex;
+                  align-items:center;justify-content:center;text-align:center;padding:0 6px;
+                  background:color-mix(in srgb, ${getCategoryColor(cat)} 16%, transparent);color:${getCategoryColor(cat)};
+                  border:1px solid var(--border);font-size:13px;font-weight:600;line-height:1.3">
+         ${escapeHtml(cat)}
+       </div>`;
   const main = `
       <div style="min-width:0;flex:1">
         <div class="timeline-date">
-          <span class="timeline-category" style="background:${getCategoryBg(cat)};color:${getCategoryColor(cat)}">${escapeHtml(cat)}</span>
+          <span class="timeline-category" style="background:color-mix(in srgb, ${getCategoryColor(cat)} 16%, transparent);color:${getCategoryColor(cat)}">${escapeHtml(cat)}</span>
           ${formatDate(ev.date)} · ${escapeHtml(region)}${extra}
         </div>
         <div class="timeline-title">${highlight(ev.title, kw)}</div>
@@ -234,22 +243,41 @@ function renderEventCard(ev, kw) {
           ${(ev.tags || []).map(t => `<span class="timeline-tag">#${escapeHtml(t)}</span>`).join('')}
         </div>
       </div>`;
-  if (thumb) {
-    return `
+  return `
     <a class="timeline-item" href="./event.html?id=${escapeHtml(ev.id)}" style="display:flex;gap:12px;align-items:flex-start">
       <div class="timeline-dot" style="background:${getCategoryColor(cat)};box-shadow:0 0 0 2px ${getCategoryColor(cat)}"></div>
       ${thumb}
       ${main}
     </a>`;
-  }
-  return `
-    <a class="timeline-item" href="./event.html?id=${escapeHtml(ev.id)}">
-      <div class="timeline-dot" style="background:${getCategoryColor(cat)};box-shadow:0 0 0 2px ${getCategoryColor(cat)}"></div>
-      ${main}
-    </a>`;
 }
 
 const SEARCH_RENDER_LIMIT = 200;
+const DAY_RENDER_LIMIT = 80;      // 日期视图每页条数（2026-12-10）
+let __dayState = null;            // { events, shown }
+
+function renderDayFooter() {
+  const st = __dayState;
+  const footer = document.getElementById('day-more');
+  if (!st || !footer) return;
+  if (st.shown < st.events.length) {
+    const remain = st.events.length - st.shown;
+    footer.innerHTML = '<div class="load-more-tip"><button class="btn btn-secondary" '
+      + 'onclick="loadMoreDay()" aria-label="加载更多事件">加载更多（还有 ' + remain + ' 条）</button></div>';
+  } else {
+    footer.innerHTML = '';
+  }
+}
+
+window.loadMoreDay = function () {
+  const st = __dayState;
+  if (!st) return;
+  const next = Math.min(st.shown + DAY_RENDER_LIMIT, st.events.length);
+  const box = document.getElementById('day-more');
+  const html = st.events.slice(st.shown, next).map(ev => renderEventCard(ev, '')).join('');
+  if (box) box.insertAdjacentHTML('beforebegin', html);
+  st.shown = next;
+  renderDayFooter();
+};
 let __searchState = { results: [], kw: '', shown: 0 };
 
 // ===== 首页：日期中心视图（"今天世界发生了什么"） =====
@@ -355,10 +383,10 @@ async function initDateView() {
     const nav = document.getElementById('date-nav');
     if (nav) {
       nav.innerHTML = `
-        <button class="date-btn" ${prev ? `onclick="gotoDate('${prev}')"` : 'disabled'}>← ${prev || '—'}</button>
+        <button class="date-btn" aria-label="前一天" ${prev ? `onclick="gotoDate('${prev}')"` : 'disabled'}>← ${prev || '—'}</button>
         <input type="date" id="date-picker" value="${date}" min="${lo}" max="${hi}" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px">
-        <button class="date-btn" ${next ? `onclick="gotoDate('${next}')"` : 'disabled'}>${next || '—'} →</button>
-        <button class="date-btn" onclick="gotoDate('${hi}')">最新</button>`;
+        <button class="date-btn" aria-label="后一天" ${next ? `onclick="gotoDate('${next}')"` : 'disabled'}>${next || '—'} →</button>
+        <button class="date-btn" onclick="gotoDate('${hi}')" aria-label="跳到最新日期">最新</button>`;
       const picker = document.getElementById('date-picker');
       if (picker) picker.addEventListener('change', e => { if (e.target.value) gotoDate(e.target.value); });
     }
@@ -368,8 +396,16 @@ async function initDateView() {
     if (cnt) cnt.textContent = `当日 ${dayEvents.length} 个事件`;
     if (!dayEvents.length) {
       list.innerHTML = '<div class="empty-state"><p>该日期暂无事件记录</p></div>';
+      __dayState = null;
     } else {
-      list.innerHTML = dayEvents.map(ev => renderEventCard(ev, '')).join('');
+      // 2026-12-10：单日事件峰值 375 条，原先一次性渲染全部 DOM 会卡顿。
+      // 改为分页渲染（每页 80 条），与搜索结果一致。
+      __dayState = { events: dayEvents, shown: 0 };
+      const first = Math.min(DAY_RENDER_LIMIT, dayEvents.length);
+      list.innerHTML = dayEvents.slice(0, first).map(ev => renderEventCard(ev, '')).join('')
+        + '<div id="day-more"></div>';
+      __dayState.shown = first;
+      renderDayFooter();
     }
     const u = new URL(location.href);
     u.searchParams.set('date', date);
@@ -690,7 +726,7 @@ async function renderEventDetail() {
 
   container.innerHTML = `
     <div class="event-meta" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
-      <span class="timeline-category" style="background:${getCategoryBg(cat)};color:${getCategoryColor(cat)}">${escapeHtml(cat)}</span>
+      <span class="timeline-category" style="background:color-mix(in srgb, ${getCategoryColor(cat)} 16%, transparent);color:${getCategoryColor(cat)}">${escapeHtml(cat)}</span>
       ${statusBadge}
       <span class="event-meta-item">${ICONS.calendar} ${formatDate(ev.date)}</span>
       ${(country || region) ? `<span class="event-meta-item">${ICONS.pin} ${escapeHtml(country ? (country + '（' + region + '）') : region)}</span>` : ''}
@@ -803,7 +839,7 @@ async function renderAdminList() {
     <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);flex-wrap:wrap">
       <span style="color:var(--text-secondary);font-size:13px;min-width:90px">${escapeHtml(ev.date)}</span>
       <span style="flex:1;font-size:14px">${escapeHtml(ev.title)}</span>
-      <span class="timeline-category" style="background:${getCategoryBg(catOf(ev))};color:${getCategoryColor(catOf(ev))}">${escapeHtml(catOf(ev))}</span>
+      <span class="timeline-category" style="background:color-mix(in srgb, ${getCategoryColor(catOf(ev))} 16%, transparent);color:${getCategoryColor(catOf(ev))}">${escapeHtml(catOf(ev))}</span>
       <button onclick="deleteEvent('${escapeHtml(ev.id)}')" class="btn btn-danger" style="font-size:12px;padding:4px 10px">删除</button>
     </div>`).join('');
 }
