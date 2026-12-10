@@ -18136,7 +18136,9 @@
   },
   {
     "id": "evt_20230403_005",
-    "legacyIds": [],
+    "legacyIds": [
+      "evt_20230403_004"
+    ],
     "title": "Endeavor宣布以93亿美元收购WWE",
     "summary": "UFC母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司（WWE），合并后Endeavor控股51%，WWE股东持股49%。",
     "description": "UFC母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司（WWE），合并后Endeavor控股51%，WWE股东持股49%。",
@@ -18169,12 +18171,23 @@
         "date": "2023-04-03",
         "title": "Endeavor宣布以93亿美元收购WWE",
         "snippet": "Endeavor宣布以93亿美元收购WWE"
+      },
+      {
+        "name": "cnbc.com",
+        "url": "https://www.cnbc.com/2023/04/03/wwe-ufc-merger-endeavor.html",
+        "date": "2023-04-03",
+        "title": "WWE被Endeavor公司收购",
+        "snippet": "WWE被Endeavor公司收购"
       }
     ],
     "timeline": [
       {
         "date": "2023-04-03",
         "text": "Wikipedia 当日新闻存档 2023-04｜Endeavor宣布以93亿美元收购WWE：UFC母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司（WWE），合并后Endeavor控股51%，WWE股东持股49%。"
+      },
+      {
+        "date": "2023-04-03",
+        "text": "Wikipedia 当日新闻存档 2023-04｜WWE被Endeavor公司收购：终极格斗冠军赛母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司，合并后Endeavor控股51%，WWE股东持股49%。"
       }
     ],
     "relatedEvents": [
@@ -18202,77 +18215,6 @@
       "assessedAt": "2026-11-11T10:43:23+08:00",
       "model": null,
       "inputHash": "ff15a61ba9de948c"
-    },
-    "summaryFull": false
-  },
-  {
-    "id": "evt_20230403_004",
-    "legacyIds": [],
-    "title": "Endeavor以93亿美元收购WWE",
-    "summary": "终极格斗冠军赛母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司，合并后Endeavor控股51%，WWE股东持股49%。该交易将把UFC与WWE整合至同一旗下，组建一家涵盖综合格斗与职业摔角的体育娱乐巨头。",
-    "description": "终极格斗冠军赛母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司，合并后Endeavor控股51%，WWE股东持股49%。",
-    "date": "2023-04-03",
-    "time": "",
-    "location": {
-      "country": "美国",
-      "countryCode": "",
-      "region": "全球",
-      "city": ""
-    },
-    "category": [
-      "经济"
-    ],
-    "tags": [
-      "美国"
-    ],
-    "status": "closed",
-    "sources": [
-      {
-        "name": "Wikipedia 当日新闻存档 2023-04",
-        "url": "https://en.wikipedia.org/wiki/Portal:Current_events/April_2023",
-        "date": "2023-04-03",
-        "title": "WWE被Endeavor公司收购",
-        "snippet": "终极格斗冠军赛母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司，合并后Endeavor控股51%，WWE股东持股49%。"
-      },
-      {
-        "name": "cnbc.com",
-        "url": "https://www.cnbc.com/2023/04/03/wwe-ufc-merger-endeavor.html",
-        "date": "2023-04-03",
-        "title": "WWE被Endeavor公司收购",
-        "snippet": "WWE被Endeavor公司收购"
-      }
-    ],
-    "timeline": [
-      {
-        "date": "2023-04-03",
-        "text": "Wikipedia 当日新闻存档 2023-04｜WWE被Endeavor公司收购：终极格斗冠军赛母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司，合并后Endeavor控股51%，WWE股东持股49%。"
-      }
-    ],
-    "relatedEvents": [
-      "evt_20230403_005",
-      "evt_20230403_010",
-      "evt_20230403_003"
-    ],
-    "aiSummary": "终极格斗冠军赛（UFC）母公司Endeavor Group Holdings宣布以93亿美元收购世界摔角娱乐公司（WWE），合并后Endeavor控股51%，WWE股东持股49%。",
-    "globalImpact": 45,
-    "socialImpact": 30,
-    "culturalImpact": 40,
-    "economicImpact": 82,
-    "technologyImpact": 20,
-    "memoryValue": 25,
-    "archiveValue": 65,
-    "eventType": "world",
-    "decision": "REVIEW",
-    "decisionReason": "边界候选，需模型结合语境判断；1 个独立来源域名",
-    "assessment": {
-      "version": "archive-value-v1",
-      "method": "rules",
-      "confidence": 45,
-      "evidenceStatus": "medium",
-      "needsEvidence": false,
-      "assessedAt": "2026-11-11T10:43:23+08:00",
-      "model": null,
-      "inputHash": "f79287a16d934d32"
     },
     "summaryFull": false
   },
