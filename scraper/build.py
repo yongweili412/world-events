@@ -714,7 +714,11 @@ def _render_static_event(ev) -> str:
     if srcs:
         lis = "".join(
             f'<li><a href="{esc(s.get("url") or "#")}" target="_blank" rel="noopener">'
-            f'{esc(s.get("name") or s.get("url") or "来源")}</a></li>'
+            f'{esc(s.get("name") or s.get("url") or "来源")}</a>'
+            + (f' <a class="archive-link" href="{esc(s["archiveUrl"])}" target="_blank" '
+               f'rel="noopener" title="原链接失效时可用此快照查看">快照备份</a>'
+               if s.get("archiveUrl") else "")
+            + "</li>"
             for s in srcs[:10])
         src_html = f'<h2 class="section-title">信息来源（{len(srcs)}）</h2><ul class="src">{lis}</ul>'
         # P0-3 透明度：历史回填多引用 Wikipedia「当月事件汇总页」，只能定位到月份，

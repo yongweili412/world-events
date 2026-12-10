@@ -1,0 +1,120 @@
+name: 来源链接存档备份（Wayback 快照）
+
+# 背景（2026-12-10）：linkcheck 实测来源链接失效率 19.9%（397/2000），
+# 「永久存档」的核心承诺在漏。本任务给高价值事件的来源查 Wayback 已有快照，
+# 把快照地址写进 sources[].archiveUrl，详情页即可提供「快照备份」入口。
+#
+# 为什么必须在云端：本机访问外网被代理拦截（ProxyError/无路由）。
+
+on:
+  schedule:
+    - cron: '20 4 * * *'   # = 北京 12:20，避开抓取/回填/补证/补图各任务
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: '本次处理来源数'
+        required: false
+        default: '500'
+      recent_months:
+        description: '只处理最近 N 个月（0 = 不限）'
+        required: false
+        default: '12'
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: world-events-archive-links
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 从分片重建工作副本
+        run: python scraper/shard_events.py ensure
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: pip install --quiet feedparser requests
+
+      - name: 查 Wayback 快照并写回 archiveUrl
+        run: python scraper/archive_links.py --limit ${{ github.event.inputs.limit || '500' }} --recent-months ${{ github.event.inputs.recent_months || '12' }}
+
+      - name: 档案价值评分补跑
+        continue-on-error: true
+        run: python scraper/rescore.py
+
+      - name: 构建静态页面
+        run: python scraper/build.py
+
+      - name: 提交并推送（被拒自动合并重推，递增退避）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "本次无新内容，跳过提交"
+            exit 0
+          fi
+          git commit -m "data: 来源链接 Wayback 快照备份 $(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M') 北京时间"
+          for i in 1 2 3 4 5 6; do
+            if git push; then
+              echo "PUSH_OK（第 ${i} 次尝试）"
+              exit 0
+            fi
+            echo "push 被拒（第 ${i} 次），合并远程变更后重推…"
+            git fetch origin main || true
+            git merge --no-commit --no-ff origin/main 2>/dev/null || true
+            python scraper/merge_shards.py
+            python scraper/shard_events.py split
+            for f in $(git diff --name-only --diff-filter=U); do
+              case "$f" in
+                data/events/*.json) : ;;
+                *) git checkout --ours "$f" 2>/dev/null || true; git add "$f" 2>/dev/null || true ;;
+              esac
+            done
+            git add -A
+            git commit -m "merge: 按事件id并集合并分片（不丢远端成果）" 2>/dev/null || true
+            SLEEP=$((10 * i))
+            echo "推送被拒（第 ${i} 次），等待 ${SLEEP}s 后重试…"
+            sleep "$SLEEP"
+          done
+          echo "PUSH_FAILED：6 次重试后仍失败"
+          exit 1
+
+      - name: 失败时创建 Issue 通知
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          WF_TAG="wf-archive-links"
+          gh label create "$WF_TAG" --color B60205 --description "自动化失败告警（按 workflow 隔离，避免互相误关）" 2>/dev/null || true
+          EXISTING=$(gh issue list --repo ${{ github.repository }} --state open --label "$WF_TAG" --limit 1 --json number --jq 'length')
+          if [ "${EXISTING}" = "0" ]; then
+            gh issue create --repo ${{ github.repository }} \
+              --title "自动化失败: 来源链接存档备份 $(TZ=Asia/Shanghai date '+%m-%d %H:%M') 北京时间" \
+              --label "$WF_TAG" \
+              --body "来源链接存档备份任务失败，请检查日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || echo "issue create failed"
+          else
+            echo "已有未关闭的失败 Issue，跳过重复创建"
+          fi
+
+      - name: 成功时关闭旧的失败 Issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          WF_TAG="wf-archive-links"
+          gh issue list --repo ${{ github.repository }} --state open --label "$WF_TAG" --json number --jq '.[].number' | while read n; do
+            gh issue close "$n" --repo ${{ github.repository }} --comment "本次运行已成功，自动关闭。" || true
+          done

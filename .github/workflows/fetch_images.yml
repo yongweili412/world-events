@@ -72,7 +72,7 @@ jobs:
             exit 0
           fi
           git commit -m "data: 封面图补抓（来源页 og:image）$(TZ=Asia/Shanghai date '+%m-%d %H:%M') 北京时间"
-          for i in 1 2 3 4; do
+          for i in 1 2 3 4 5 6; do
             if git push; then echo "PUSH_OK"; exit 0; fi
             git fetch origin main
             git merge --no-commit --no-ff origin/main || true
@@ -86,7 +86,9 @@ jobs:
             done
             git add -A
             git commit -m "merge: 按事件id并集合并分片（不丢远端成果）" 2>/dev/null || true
-            sleep 5
+            SLEEP=$((10 * i))
+            echo "推送被拒（第 ${i} 次），等待 ${SLEEP}s 后重试…"
+            sleep "$SLEEP"
           done
           echo "PUSH_FAILED"
           exit 1
@@ -96,9 +98,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          EXISTING=$(gh issue list --repo ${{ github.repository }} --state open --search "自动化失败 in:title" --limit 1 --json number --jq 'length')
+          WF_TAG="wf-fetch-images"
+          gh label create "$WF_TAG" --color B60205 --description "自动化失败告警（按 workflow 隔离，避免互相误关）" 2>/dev/null || true
+          EXISTING=$(gh issue list --repo ${{ github.repository }} --state open --label "$WF_TAG" --limit 1 --json number --jq 'length')
           if [ "${EXISTING}" = "0" ]; then
             gh issue create --repo ${{ github.repository }} \
               --title "自动化失败: 封面图补抓 $(TZ=Asia/Shanghai date '+%m-%d %H:%M') 北京时间" \
+              --label "$WF_TAG" \
               --body "封面图补抓任务失败，请检查日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || echo "issue create failed"
           fi
+
+      - name: 成功时关闭旧的失败 Issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          WF_TAG="wf-fetch-images"
+          gh issue list --repo ${{ github.repository }} --state open --label "$WF_TAG" --json number --jq '.[].number' | while read n; do
+            gh issue close "$n" --repo ${{ github.repository }} --comment "本次运行已成功，自动关闭。" || true
+          done

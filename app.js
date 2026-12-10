@@ -635,6 +635,7 @@ async function renderEventDetail() {
         <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener" style="color:var(--primary);text-decoration:none;font-weight:600">
           ${escapeHtml(s.title || s.url || s.name)} ↗
         </a>
+        ${s.archiveUrl ? `<a href="${escapeHtml(s.archiveUrl)}" target="_blank" rel="noopener" style="color:var(--text-secondary);text-decoration:none;font-size:12px;margin-left:8px" title="原链接失效时可用此快照查看">快照备份</a>` : ''}
         <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">${escapeHtml(s.name || '未知来源')} · ${escapeHtml(s.date || '')}${s.snippet ? ' · ' + escapeHtml(s.snippet) : ''}</div>
       </li>`).join('');
     sourcesHtml = `
