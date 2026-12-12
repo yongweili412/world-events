@@ -192,3 +192,14 @@
   `test_cooldown_does_not_change_config_chain_semantics` 改用永不过期的 deepseek 断言。
 - 验证：`llm_guard.py` 解析到 glm-4.6v，实际候选链 `['glm-4.6v','deepseek/deepseek-v4.1-flash']`；
   全量 **156 passed**。
+
+## 2026-12-12 模型链精简为两档（用户要求去掉没用的模型、不要三段式）
+
+- 移除 `model_tiers.glm_4_6v`：该档 2026-12-08 已因智谱返回「余额不足或无可用资源包（业务码 1113）」停用，
+  12-12 按用户要求从配置彻底删除；密钥 `LLM_API_KEY_ZHIPU` 保留备用。
+- 候选链（三个场景键同序）= **conatus-free（限免至 2026-12-31）→ deepseek 兜底**，`default_scenario = free_first`。
+- 本机两个 ACTIVE 定时任务（10:30 早间轮 / 19:01）prompt 已同步为两档描述，明确不再提三档、不再用智谱密钥。
+- 测试：删除 `TestGLM46VTier`（8 用例）；`test_real_config_promo_is_conatus` 改为只验证「是 conatus + 有合法 expires」，
+  不再锁定具体到期日（避免续期导致测试变红）。
+- 验证：`llm_guard.py` 解析到 `qiniu/conatus-free`，候选链 `['qiniu/conatus-free','deepseek/deepseek-v4.1-flash']`；
+  全量 **148 passed**。
